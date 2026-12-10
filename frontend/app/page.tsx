@@ -122,8 +122,9 @@ export default function Home() {
     if (e.dataTransfer.files?.[0]) pick(e.dataTransfer.files[0]);
   }, []);
 
-  const submit = async () => {
-    if (!file) return;
+  const submit = async (override?: File) => {
+    const f = override || file;
+    if (!f) return;
     if (!API_BASE) {
       setError("NEXT_PUBLIC_API_URL is not set. Point it at your Hugging Face Space URL.");
       setStatus("error");
@@ -133,7 +134,7 @@ export default function Home() {
     setError("");
     try {
       const fd = new FormData();
-      fd.append("file", file);
+      fd.append("file", f);
       const r = await fetch(`${API_BASE}/api/process`, { method: "POST", body: fd });
       const data = await r.json().catch(() => null);
       if (!r.ok || !data?.ok) {
@@ -143,6 +144,22 @@ export default function Home() {
       setStatus("done");
     } catch (e: any) {
       setError(e?.message || "Something went wrong.");
+      setStatus("error");
+    }
+  };
+
+  // Most visitors have no transaction PDF to hand, so offer a fictional
+  // four-document packet (examples/synthetic_packet.pdf) and run it at once.
+  const trySample = async () => {
+    setError("");
+    try {
+      const r = await fetch("/sample-packet.pdf");
+      if (!r.ok) throw new Error();
+      const sample = new File([await r.blob()], "sample-packet.pdf", { type: "application/pdf" });
+      setFile(sample);
+      submit(sample);
+    } catch {
+      setError("Couldn't load the sample packet. Please try again.");
       setStatus("error");
     }
   };
@@ -220,7 +237,7 @@ export default function Home() {
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
             <DocIcon className="h-5 w-5" />
           </div>
-          <span className="text-[15px] font-semibold tracking-tight">Packet Organizer</span>
+          <span className="text-[15px] font-semibold tracking-tight">Realtor Doc Processor</span>
         </div>
         {engine && (
           <span
@@ -281,7 +298,7 @@ export default function Home() {
             </label>
 
             <button
-              onClick={submit}
+              onClick={() => submit()}
               disabled={!file || status === "working"}
               className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3.5 text-[15px] font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-indigo-300"
             >
@@ -294,6 +311,20 @@ export default function Home() {
                 "Process packet"
               )}
             </button>
+
+            {!file && status !== "working" && (
+              <p className="mt-4 text-center text-sm text-slate-500">
+                No packet handy?{" "}
+                <button type="button" onClick={trySample} className="font-semibold text-indigo-600 hover:underline">
+                  Try a sample packet
+                </button>{" "}
+                (a fictional 4-document deal,{" "}
+                <a href="/sample-packet.pdf" target="_blank" rel="noreferrer" className="underline">
+                  see what's inside
+                </a>
+                ).
+              </p>
+            )}
 
             {status === "error" && (
               <p className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>
@@ -537,7 +568,7 @@ function TransactionSummaryCard({
           <span className="flex h-5 w-5 items-center justify-center rounded-md bg-indigo-600 text-white">
             <DocIcon className="h-3 w-3" />
           </span>
-          Packet Organizer
+          Realtor Doc Processor
         </span>
         <span className="text-[11px] text-slate-400">
           {new Date().toLocaleDateString(undefined, {
